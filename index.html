@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modelo 3D Rua Ribeiro</title>
-<meta name="claude:search" content="Modelo 3D interativo de um projeto de pavimentação asfáltica e calçadas assentado sobre o terreno levantado por drone, com ortofoto e curvas de nível. Gira-se, aproxima-se e percorre-se a rua, alternando entre o projeto e a situação atual, com exagero vertical, perfil longitudinal e leitura de cotas e estacas. Lembra um visualizador de maquete eletrônica ou de modelo digital de terreno.">
+<meta name="claude:search" content="Modelo 3D interativo de um projeto de pavimentação asfáltica e calçadas assentado sobre o terreno levantado por drone, com ortofoto e curvas de nível. Gira-se, aproxima-se e percorre-se a rua, alternando entre o projeto e a situação atual, com perfil longitudinal e estacas. Lembra um visualizador de maquete eletrônica ou de modelo digital de terreno.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
@@ -46,7 +46,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-of
 .row{display:flex;align-items:center;gap:12px}
 .row input[type=range]{flex:1}
 input[type=range]{accent-color:var(--mag);min-height:32px}
-#exv{font-weight:800;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 .views{display:flex;flex-wrap:wrap;gap:8px}
 .views button,#play{min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .views button:hover,#play:hover{background:var(--ink);color:var(--bg)}
@@ -94,9 +93,6 @@ input[type=range]{accent-color:var(--mag);min-height:32px}
   </div>
   <h2>Camadas</h2>
   <div id="layers"></div>
-  <h2>Exagero vertical</h2>
-  <div class="row"><input id="ex" type="range" min="1" max="5" step="0.5" value="2" aria-label="Exagero vertical"><output id="exv" for="ex">2,0×</output></div>
-  <p class="cap">1,0× é a escala real (o passeio pela rua usa sempre 1,0×). O exagero só realça o relevo.</p>
   <h2>Vistas</h2>
   <div class="views" id="views"></div>
   <h2>Perfil longitudinal do eixo</h2>
@@ -126,7 +122,8 @@ const fmt = (v, d = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, 
 const est = s => { s = Math.max(0, s); const n = Math.floor(s / 20 + 1e-9), r = s - n * 20; return n + '+' + (r < 10 ? '0' : '') + fmt(r, 2); };
 const stage = $('stage'), cv = $('cv');
 const G = D.grid, NX = G.nx, NY = G.ny, DX = G.dx, ZREF = D.zref, OE = D.origin[0], ON = D.origin[1];
-let EX = 2, mode = 'prj';
+const EX = 1;               // escala vertical real (sem exagero)
+let mode = 'prj';
 
 // ---------------------------------------------------------------- cena
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
@@ -138,7 +135,7 @@ controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpa
 controls.maxPolarAngle = 1.52; controls.minDistance = 2; controls.maxDistance = 1200;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6f6756, 0.62));
 const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-150, 300, -90); scene.add(sun);
-const world = new THREE.Group(); scene.add(world);        // escala vertical = exagero
+const world = new THREE.Group(); scene.add(world);        // escala vertical real
 const free = new THREE.Group(); scene.add(free);          // placas (sem distorção)
 const proj = new THREE.Group(); world.add(proj);          // elementos do projeto
 
@@ -309,14 +306,6 @@ LAYERS.forEach(([k]) => $('ly-' + k).addEventListener('change', e => { ly[k] = e
 $('mPrj').addEventListener('click', () => { mode = 'prj'; apply(); });
 $('mAtu').addEventListener('click', () => { mode = 'atu'; apply(); });
 
-// ---------------------------------------------------------------- exagero vertical
-function setEx(v) {
-  const k = v / EX; EX = v; world.scale.y = v;
-  free.children.forEach(s => s.position.y = s.userData.y * v);
-  if (walk) setWalk(walk.s); else { camera.position.y *= k; controls.target.y *= k; }
-  $('exv').textContent = fmt(v, 1) + '×';
-}
-$('ex').addEventListener('input', e => setEx(+e.target.value));
 
 // ---------------------------------------------------------------- vistas
 let fly = null;
@@ -339,7 +328,7 @@ function axAt(s, kx, ky, kz) {
 let walk = null;
 function setWalk(s) {
   s = Math.max(0, Math.min(L - 2, s));
-  if (!walk) { walk = { s, play: false }; if (EX !== 1) { $('ex').value = 1; setEx(1); } }
+  if (!walk) walk = { s, play: false };
   walk.s = s; controls.enabled = false; fly = null;
   const a = axAt(s, 'wx', 'wy', 'wz'), b = axAt(Math.min(L, s + 22), 'wx', 'wy', 'wz');
   camera.position.set(a[0], a[1] * EX + 1.6, a[2]);
@@ -415,7 +404,7 @@ function loop(now) {
   renderer.render(scene, camera); placeLabels();
   requestAnimationFrame(loop);
 }
-theme(); apply(); setEx(2);
+theme(); apply();
 { const [t, p] = camFor(D.views[0]); controls.target.copy(t); camera.position.copy(p); }
 $('loading').remove();
 requestAnimationFrame(loop);

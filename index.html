@@ -26,9 +26,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,syste
 .lb.name{font-size:16px;font-weight:800;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 2px var(--bg)}
 .lb.ramp{font-size:13px;font-weight:800;color:#7a5a12;background:#ffe08a;padding:1px 6px;border-radius:4px}
 .chip{position:absolute;background:var(--chip);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
-#readout{right:16px;top:16px;padding:10px 14px;font-size:14px;line-height:1.45;max-width:min(340px,calc(100% - 32px));pointer-events:none}
-#readout b{font-weight:800}
-#readout .z{font-size:20px;font-weight:800}
 #walk{left:16px;right:16px;bottom:16px;padding:8px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #walk input{flex:1 1 160px}
 #wkst{font-weight:800;font-variant-numeric:tabular-nums;min-width:8.5em}
@@ -81,7 +78,6 @@ input[type=range]{accent-color:var(--mag);min-height:32px}
 <main id="stage">
   <canvas id="cv" aria-label="Modelo 3D da Rua Ribeiro"></canvas>
   <div id="labels"></div>
-  <div id="readout" class="chip" hidden></div>
   <div id="walk" class="chip">
     <button id="play" type="button" aria-pressed="false"><svg viewBox="0 0 14 14" aria-hidden="true"><path id="playico" d="M2 1l11 6-11 6z"/></svg><span id="playtx">Percorrer a rua</span></button>
     <input id="wk" type="range" min="0" max="235" step="0.5" value="0" aria-label="Posição ao longo do eixo">
@@ -100,7 +96,7 @@ input[type=range]{accent-color:var(--mag);min-height:32px}
   <div id="layers"></div>
   <h2>Exagero vertical</h2>
   <div class="row"><input id="ex" type="range" min="1" max="5" step="0.5" value="2" aria-label="Exagero vertical"><output id="exv" for="ex">2,0×</output></div>
-  <p class="cap">1,0× é a escala real (o passeio pela rua usa sempre 1,0×). O exagero só realça o relevo; as cotas lidas no modelo são sempre as reais.</p>
+  <p class="cap">1,0× é a escala real (o passeio pela rua usa sempre 1,0×). O exagero só realça o relevo.</p>
   <h2>Vistas</h2>
   <div class="views" id="views"></div>
   <h2>Perfil longitudinal do eixo</h2>
@@ -189,8 +185,7 @@ const ghost = new THREE.Mesh(terrainGeo(ZT, cutTest),
 ghost.visible = false; world.add(ghost);
 
 // ---------------------------------------------------------------- elementos do projeto
-const COL = { pav: 0x2f3236, pav2: 0x2f3236, calc: 0xd8d2c3, tatil: 0xb9a375, alerta: 0xa78a55, mf: 0xeeece5, alv: 0xb3aa98, sin: 0xf4f4ef, lfo: 0xf2b927 };
-const NAME = { pav: 'pavimento novo', pav2: 'pavimento existente', calc: 'calçada', tatil: 'piso tátil direcional', alerta: 'piso tátil de alerta (rampa)', mf: 'meio-fio', alv: 'calçada', sin: 'sinalização', lfo: 'sinalização' };
+const COL = { pav: 0x2f3236, pav2: 0x2f3236, calc: 0xd8d2c3, tatil: 0x3d7a2b, alerta: 0x2f6623, mf: 0xeeece5, alv: 0xb3aa98, sin: 0xf4f4ef, lfo: 0xf2b927 };
 const M = {};
 for (const [k, m] of Object.entries(D.meshes)) {
   const x = ud(m.x), y = ud(m.y), z = ud(m.z), I = ud(m.i), n = x.length, pos = new Float32Array(n * 3);
@@ -290,7 +285,7 @@ const LAYERS = [
   ['sin', 'Sinalização', '#f2b927'], ['cont', 'Curvas de nível a cada 0,5 m', 'ln'], ['eixo', 'Eixo e estacas', 'dash'],
   ['ghost', 'Terreno natural no corte', '#f0a43a'], ['ortho', 'Ortofoto', '#7c8c5c'],
 ];
-const ly = { pav: 1, calc: 1, tatil: 1, mf: 1, sin: 1, cont: 1, eixo: 1, ghost: 0, ortho: 1 };
+const ly = { pav: 1, calc: 1, tatil: 1, mf: 1, sin: 1, cont: 0, eixo: 0, ghost: 0, ortho: 1 };
 const hex = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
 $('layers').innerHTML = LAYERS.map(([k, t, c]) => {
   const sw = c === 'ln' ? '<i class="sw ln" style="border-color:#f39a2e"></i>' : c === 'dash' ? '<i class="sw dash"></i>' : `<i class="sw" style="background:${hex(c)}"></i>`;
@@ -340,16 +335,6 @@ function axAt(s, kx, ky, kz) {
   while (i > 0 && AX.s[i] > s) i--; while (i < AXN - 2 && AX.s[i + 1] < s) i++;
   const f = (s - AX.s[i]) / (AX.s[i + 1] - AX.s[i]);
   return [AX[kx][i] + (AX[kx][i + 1] - AX[kx][i]) * f, AX[ky][i] + (AX[ky][i + 1] - AX[ky][i]) * f, AX[kz][i] + (AX[kz][i + 1] - AX[kz][i]) * f];
-}
-function stOff(x, z) {
-  let bd = 1e18, bs = 0, sg = 1;
-  for (let i = 0; i < AXN - 1; i++) {
-    const ax = AX.x[i], az = AX.z[i], vx = AX.x[i + 1] - ax, vz = AX.z[i + 1] - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
-    const dx = x - ax - vx * t, dz = z - az - vz * t, dd = dx * dx + dz * dz;
-    if (dd < bd) { bd = dd; bs = AX.s[i] + (AX.s[i + 1] - AX.s[i]) * t; sg = Math.sign(vz * (x - ax) - vx * (z - az)) || 1; }
-  }
-  return [bs, Math.sqrt(bd) * sg];
 }
 let walk = null;
 function setWalk(s) {
@@ -406,58 +391,6 @@ $('prof').addEventListener('click', e => {
   flyTo(t, t.clone().add(camera.position.clone().sub(controls.target).setLength(Math.min(90, camera.position.distanceTo(controls.target)))));
 });
 
-// ---------------------------------------------------------------- leitura de cotas
-function hAt(H, x, z) {
-  const c = (x - G.x0) / DX, r = (z - G.z0) / DX, c0 = Math.floor(c), r0 = Math.floor(r);
-  if (c0 < 0 || r0 < 0 || c0 >= NX - 1 || r0 >= NY - 1) return NaN;
-  const fx = c - c0, fz = r - r0, k = r0 * NX + c0, a = H[k], b = H[k + 1], d = H[k + NX], e = H[k + NX + 1];
-  if (!(ZT[k] > 0 && ZT[k + 1] > 0 && ZT[k + NX] > 0 && ZT[k + NX + 1] > 0)) return NaN;
-  return ((a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz) / 100;
-}
-function march(R, H) {
-  const o = R.origin, d = R.direction; let tp = 0, ap = null;
-  for (let t = 0.3; t < 3000; t += Math.max(0.2, t * 0.003)) {
-    const h = hAt(H, o.x + d.x * t, o.z + d.z * t);
-    if (isNaN(h)) { ap = null; tp = t; continue; }
-    const above = o.y + d.y * t > h * EX;
-    if (ap === true && !above) {
-      let lo = tp, hi = t;
-      for (let i = 0; i < 22; i++) { const mm = (lo + hi) / 2, hm = hAt(H, o.x + d.x * mm, o.z + d.z * mm); if (isNaN(hm) || o.y + d.y * mm > hm * EX) lo = mm; else hi = mm; }
-      const tt = (lo + hi) / 2; return { p: new THREE.Vector3(o.x + d.x * tt, o.y + d.y * tt, o.z + d.z * tt), d: tt };
-    }
-    ap = above; tp = t;
-  }
-  return null;
-}
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function pick(cx, cy) {
-  const r = cv.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  let best = null;
-  if (mode === 'prj') {
-    const objs = ['pav', 'pav2', 'calc', 'tatil', 'alerta', 'mf', 'sin', 'lfo'].map(k => M[k]).filter(o => o && o.visible);
-    const hs = ray.intersectObjects(objs, false); if (hs.length) best = { p: hs[0].point, d: hs[0].distance, k: hs[0].object.userData.k };
-  }
-  const th = march(ray.ray, mode === 'prj' ? ZF : ZT);
-  if (th && (!best || th.d < best.d - 0.05)) best = th;
-  return best;
-}
-function readout(hit) {
-  const el = $('readout');
-  if (!hit) { el.hidden = true; mark(walk ? walk.s : null); return; }
-  const p = hit.p, Z = p.y / EX + ZREF, zn = hAt(ZT, p.x, p.z) + ZREF, [s, d] = stOff(p.x, p.z);
-  let h = `<div class="z">Cota ${fmt(Z)} m</div><div>${hit.k ? NAME[hit.k] : (mode === 'prj' ? 'terreno' : 'terreno natural')}</div>`;
-  h += `<div>E ${fmt(p.x + OE)}&ensp;N ${fmt(ON - p.z)}</div>`;
-  if (Math.abs(d) < 30 && s > 0.01 && s < L - 0.01) { h += `<div><b>EST. ${est(s)}</b>, ${fmt(Math.abs(d))} m ${d > 0 ? 'à esquerda' : 'à direita'} do eixo</div>`; mark(s); } else mark(walk ? walk.s : null);
-  if (mode === 'prj' && !isNaN(zn) && Math.abs(Z - zn) >= 0.03) h += `<div>Terreno natural ${fmt(zn)} m (projeto ${fmt(Math.abs(Z - zn))} m ${Z < zn ? 'abaixo' : 'acima'})</div>`;
-  el.innerHTML = h; el.hidden = false;
-}
-let pend = null, downAt = null;
-cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && e.buttons === 0) pend = [e.clientX, e.clientY]; });
-cv.addEventListener('pointerleave', () => { pend = null; readout(null); });
-cv.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
-cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse' && downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8) pend = [e.clientX, e.clientY]; });
-
 // ---------------------------------------------------------------- números
 $('stats').innerHTML = D.stats.map(([t, v, s]) => `<div><b>${v}</b><span>${t}</span><small>${s}</small></div>`).join('');
 
@@ -479,7 +412,6 @@ function loop(now) {
   }
   if (walk && walk.play) { setWalk(walk.s + dt * 6); if (walk.s >= L - 2.01) setPlay(false); }
   if (!walk) controls.update();
-  if (pend) { readout(pick(pend[0], pend[1])); pend = null; }
   renderer.render(scene, camera); placeLabels();
   requestAnimationFrame(loop);
 }

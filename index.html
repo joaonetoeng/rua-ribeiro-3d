@@ -28,6 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,syste
 .chip{position:absolute;background:var(--chip);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
 #vbar{left:16px;right:16px;bottom:16px;padding:10px 12px 8px;display:flex;flex-direction:column;gap:6px}
 #hint{font-size:13px;color:var(--mut)}
+@media(max-width:640px){#vbar{left:8px;right:8px;bottom:8px;padding:8px}#vbar .views{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}#vbar .views::-webkit-scrollbar{display:none}#vbar .views button{flex:none;white-space:nowrap;min-height:40px;padding:0 12px;font-size:14px}#hint{display:none}}
 #loading{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;font-weight:600;background:var(--sea);padding:24px;text-align:center}
 #panel{overflow-y:auto;border-left:1px solid var(--line);padding:18px 20px 28px}
 #panel h2{font-size:13px;font-weight:800;margin:22px 0 8px;color:var(--mut)}
@@ -373,7 +374,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 theme(); apply();
-{ const [t, p] = camFor(D.views[0]); controls.target.copy(t); camera.position.copy(p); setView(0); }
+{ const i = Math.max(0, D.views.findIndex(v => v[0] === 'Início (avenida)')), [t, p] = camFor(D.views[i]); controls.target.copy(t); camera.position.copy(p); setView(i); }   // vista inicial
 $('loading').remove();
 requestAnimationFrame(loop);
 }
